@@ -7,7 +7,7 @@
 #' Data Source: FCC Broadband Data Collection
 #'
 #' @param geoid_co a string of 5-digit numbers
-#' @param release a string with value "D23", "J24", "D24", "J25", "D25" (respectively targeting releases from December2023, June2024, December2024, June2025)
+#' @param release a string with value "D23", "J24", "D24", "J25", "D25", "J26" (respectively targeting releases from December2023, June2024, December2024, June2025)
 #' @param data_dir path to download directory
 #'
 #' @return a data frame
@@ -19,7 +19,7 @@
 #' \dontrun{
 #'   nbm_bl <- get_nbm_county(geoid_co = "47051")
 #' }
-get_nbm_county <- function(geoid_co, release = c("latest", "D23", "J24", "D24", "J25", "D25"), data_dir = tempdir()) {
+get_nbm_county <- function(geoid_co, release = c("latest", "D23", "J24", "D24", "J25", "D25", "J26"), data_dir = tempdir()) {
 
   release <- match.arg(release)
 

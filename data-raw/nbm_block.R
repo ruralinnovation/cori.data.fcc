@@ -13,11 +13,13 @@ data_dir <- "inst/ext_data/nbm"
 data_raw <- paste0(data_dir, "/nbm_raw")
 data_block <- paste0(data_dir, "/nbm_block")
 
-# TODO: THIS WILL ONLY RUN IF `inst/ext_data/nbm/nbm_raw` IS NOT PRESENT
-if (!dir.exists(data_dir) || !dir.exists(data_raw)) {
-  print("Need to process nbm_raw (all releases)")
-  source("data-raw/nbm_raw.R")
+data_release_dir <- path.expand("~/Data/data/nbm")
+
+if (!dir.exists(data_release_dir)) {
+  system(paste0("mkdir -p ", data_release_dir))
 }
+
+source("data-raw/nbm_raw.R")
 
 duck_dir <- paste0(data_dir, "/duckdb")
 dir.create(duck_dir, recursive = TRUE, showWarnings = FALSE)
@@ -70,16 +72,16 @@ message(paste(releases_in_raw$release, collapse = "\n"))
 # # release="2024-12-01"
 # # release="2025-06-01"
 # # release="2025-12-01"
+# # release="2026-06-01"
 # ## ... and loop on release
 
-# the latest release is '2025-12-01'
+# the latest release is '2026-06-01'
 
-release <- "2025-12-01"
-## TODO: Switch to latest release (currently J25) before uploading to S3..
-nbm_block_release <- "D25"
-nbm_block_release_dir <- paste0("/data/nbm/nbm_block-", nbm_block_release)
+release <- "2026-06-01"
+nbm_block_release <- "J26"
+nbm_block_release_dir <- paste0(data_release_dir, "/nbm_block-", nbm_block_release)
 rel_combo_frn_file <- paste0(data_dir, "/rel_combo_frn.parquet")
-rel_combo_frn_release_file <- paste0("/data/nbm/rel_combo_frn-", nbm_block_release, ".parquet")
+rel_combo_frn_release_file <- paste0(data_release_dir, "/rel_combo_frn-", nbm_block_release, ".parquet")
 
 message(sprintf("Sourece release is %s, CORI block release set to %s", release, nbm_block_release))
 
@@ -614,11 +616,11 @@ DBI::dbDisconnect(con)
 
 ## Copy nbm_raw and nbm_block(-VERSIONED) to local /data/nbm dir before upload to s3
 copy_commands <- c(
-	paste0("cp -R ", data_raw, " /data/nbm/"),
-	paste0("aws s3 sync /data/nbm/nbm_raw s3://cori.data.fcc/nbm_raw"),
-	paste0("cp -R ", data_block, " ", nbm_block_release_dir),
+	paste0("cp -Rp ", data_raw, " ", data_release_dir, "/"),
+	paste0("aws s3 sync ", data_release_dir, "/nbm_raw s3://cori.data.fcc/nbm_raw"),
+	paste0("cp -Rp ", data_block, " ", nbm_block_release_dir),
 	paste0("aws s3 sync ", nbm_block_release_dir, " s3://cori.data.fcc/nbm_block-", nbm_block_release),
-	paste0("cp -R ", rel_combo_frn_file, " ", rel_combo_frn_release_file),
+	paste0("cp -Rp ", rel_combo_frn_file, " ", rel_combo_frn_release_file),
 	paste0("aws s3 cp '", rel_combo_frn_release_file, "' s3://cori.data.fcc/rel_combo_frn-", nbm_block_release, ".parquet")
 )
 lapply(copy_commands, function(comm) {
