@@ -1,5 +1,6 @@
 *.DS_Store
 *.bak
+*.claude
 *.idea
 .R*
 *.Rproj*
@@ -8,7 +9,6 @@ data-raw/fcc_staff.R
 data_swamp/
 nohup.out
 *.parquet
-inst/doc
-inst/ext_data
+inst/
 .Rproj.user
 .vscode

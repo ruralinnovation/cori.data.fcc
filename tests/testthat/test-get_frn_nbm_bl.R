@@ -21,8 +21,14 @@ test_that("Check nrow on Cogent - J25", {
 })
 
 # ... and so does December 2025 -> 818
-test_that("Check nrow on Cogent (latest)", {
-  expect_equal(nrow(get_frn_nbm_bl("0019066034")), 818)
+test_that("Check nrow on Cogent - D25", {
+  expect_equal(nrow(get_frn_nbm_bl("0019066034", release = "D25")), 818)
+})
+
+# ... and June 2026 -> 905
+test_that("Check nrow on Cogent - J26 (latest)", {
+  expect_equal(nrow(get_frn_nbm_bl("0019066034")), 905)
+  expect_equal(nrow(get_frn_nbm_bl("0019066034", release = "J26")), 905)
 })
 
 # could change in different release
@@ -39,6 +45,17 @@ test_that("Check nrow on Skymesh - D24", {
 })
 
 # June 2025 release has different data
-test_that("Check nrow on Skymesh - J25 (latest)", {
-  expect_equal(nrow(get_frn_nbm_bl("0027136753")), 12)
+test_that("Check nrow on Skymesh - J25", {
+  expect_equal(nrow(get_frn_nbm_bl("0027136753", release = "J25")), 12)
+})
+
+# December 2025 is unchanged -> 12
+test_that("Check nrow on Skymesh - D25", {
+  expect_equal(nrow(get_frn_nbm_bl("0027136753", release = "D25")), 12)
+})
+
+# June 2026 went down -> 8
+test_that("Check nrow on Skymesh - J26 (latest)", {
+  expect_equal(nrow(get_frn_nbm_bl("0027136753")), 8)
+  expect_equal(nrow(get_frn_nbm_bl("0027136753", release = "J26")), 8)
 })

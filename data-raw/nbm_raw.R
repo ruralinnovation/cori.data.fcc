@@ -4,140 +4,22 @@ library(duckdb)
 # library(cori.data.fcc)
 devtools::load_all()
 
+source("data-raw/fcc_fallback.R")
+
 data_dir <- "inst/ext_data/nbm"
 
+data_raw <- paste0(data_dir, "/nbm_raw")
 source_dir <- paste0(data_dir, "/source")
-
-release <- get_nbm_release()
-
-nbm_data <- get_nbm_available()
-
-system(sprintf("mkdir -p %s", source_dir))
-
-# # this is a big loop
-# for (i in release$filing_subtype){
-#   dl_nbm(
-#     path_to_dl = source_dir,
-#     release_date = i,
-#     data_type = "Fixed Broadband",
-#     data_category = "Nationwide")
-# }
-
-source("data-raw/nbm_downloads.R")
-
-nbm_data_files <- (nbm_data |>
-  dplyr::filter(data_type == "Fixed Broadband" &
-                  data_category == "Nationwide")
-)$file_name
-
-num_files <- nbm_data_files |>
-  nrow()
-
-# checking if we have all the files
-file_dl <- unlist(list.files(source_dir, pattern = "*.zip"))
-file_names <- substring(file_dl, 1, nchar(file_dl) - 4)
-num_files_dl <- length(file_dl)
-
-missing_files <- setdiff(nbm_data_files, file_names)
-
-if (length(missing_files) > 0) {
-  stop(paste0("We are missing some files:
-  ", paste(missing_files , collapse = "\n")))
-}
-
-
 raw_dta_dir <- paste0(data_dir, "/raw")
-
-system(sprintf("mkdir -p %s", raw_dta_dir))
-
-system(sprintf("unzip %s/\\*.zip -d %s", source_dir, raw_dta_dir))
-
-system(sprintf("du -sh %s", raw_dta_dir))
-# ~~290G    inst/ext_data/nbm/raw~~
-# 585G	inst/ext_data/nbm/raw
-
-
-## Fix some files names (from "...December20ec..." to "...December20dec...")
-
-# Get all CSV files in the source directory
-csv_files <- list.files(raw_dta_dir, pattern = "\\.csv$", full.names = TRUE)
-
-# Find December20... files that contain the incorrect pattern
-bad_file_names <- csv_files[grepl("December20ec_", basename(csv_files))]
-
-files_renamed <- list()
-
-# Rename the files
-for (file in bad_file_names) {
-  # Get the directory and current filename
-  dir_path <- dirname(file)
-  old_name <- basename(file)
-  
-  # Create the new filename by replacing the incorrect pattern
-  new_name <- gsub("December20ec_", "December20_", old_name)
-  
-  # Construct full paths
-  old_path <- file
-  new_path <- file.path(dir_path, new_name)
-  
-  # Rename the file
-  file.rename(old_path, new_path)
-
-  files_renamed[[length(files_renamed) + 1]] <- new_name
-  
-  # Print confirmation (optional)
-  cat("Renamed:", old_name, "->", new_name, "\n")
-}
-
-# Check how many files were renamed
-cat("Total files renamed:", length(files_renamed), "\n")
-
-
-# Find "June20..." files that contain the incorrect pattern
-bad_file_names <- csv_files[grepl("June20un_", basename(csv_files))]
-
-files_renamed <- list()
-
-# Rename the files
-for (file in bad_file_names) {
-  # Get the directory and current filename
-  dir_path <- dirname(file)
-  old_name <- basename(file)
-  
-  # Create the new filename by replacing the incorrect pattern
-  new_name <- gsub("June20un_", "June20_", old_name)
-  
-  # Construct full paths
-  old_path <- file
-  new_path <- file.path(dir_path, new_name)
-  
-  # Rename the file
-  file.rename(old_path, new_path)
-
-  files_renamed[[length(files_renamed) + 1]] <- new_name
-  
-  # Print confirmation (optional)
-  cat("Renamed:", old_name, "->", new_name, "\n")
-}
-
-# Check how many files were renamed
-cat("Total files renamed:", length(files_renamed), "\n")
-
 
 ## files name follow some nice pattern but J23 or D22 are hard to convert in sql to a Date
 # better do that in R
-
-raw_csv <- list.files(raw_dta_dir, pattern = "*.csv", recursive = FALSE)
-raw_csv <- paste0(raw_dta_dir, "/", raw_csv)
-
-files_renamed <- list()
-
 better_fcc_name <- function(file_name) {
   print(file_name)
   # First check if full release month is already in the file name
   if (grepl("December", file_name) || grepl("June", file_name)) {
     return(file_name)
-    
+
   } else {
 
     convert_date <- function(string) {
@@ -161,71 +43,173 @@ better_fcc_name <- function(file_name) {
   }
 }
 
-better_name <- vapply(raw_csv, better_fcc_name, FUN.VALUE = character(1))
+## Which releases are missing from nbm_raw?
+# filing_subtype "June 30, 2026" -> nbm_raw partition "release=2026-06-01"
+release <- nbm_release_with_fallback()
+release$release_date <- format(as.Date(release$filing_subtype, format = "%B %d, %Y"),
+                               "%Y-%m-01")
 
-rename_results <- file.rename(raw_csv, better_name)
+missing_releases <- release[
+  !dir.exists(file.path(data_raw, paste0("release=", release$release_date))), ]
 
-# Check how many files were renamed
-cat("Total files renamed:", sum(rename_results), "\n")
+message("Releases in nbm_raw: ",
+        paste(setdiff(release$release_date, missing_releases$release_date), collapse = ", "))
+message("Releases to process: ",
+        if (nrow(missing_releases) > 0) paste(missing_releases$release_date, collapse = ", ") else "none")
 
+if (nrow(missing_releases) > 0) {
 
-duck_dir <- paste0(data_dir, "/duckdb")
-dir.create(duck_dir, recursive = TRUE, showWarnings = FALSE)
+  nbm_data <- nbm_available_with_fallback(missing_releases)
 
-con <- DBI::dbConnect(duckdb::duckdb(), dbdir = paste0(duck_dir, "/nbm.duckdb"))
+  dir.create(data_raw, recursive = TRUE, showWarnings = FALSE)
 
-## I went overkill with that one, it is probably not needed
-DBI::dbExecute(con, "PRAGMA max_temp_directory_size='10GiB'")
+  duck_dir <- paste0(data_dir, "/duckdb")
+  dir.create(duck_dir, recursive = TRUE, showWarnings = FALSE)
 
-## TODO: How is this filename => date conversion working?
+  for (r in seq_len(nrow(missing_releases))) {
 
-copy_stat <- paste0("
-COPY
-    (SELECT 
-      frn, 
-      provider_id, 
-      brand_name,
-      location_id,
-      technology,
-      max_advertised_download_speed,
-      max_advertised_upload_speed,
-      low_latency,
-      business_residential_code,
-      state_usps,
-      block_geoid as geoid_bl, 
-      substring(block_geoid, 1, 5) as geoid_co,
-      strptime(split_part(split_part(filename, '_', 8), '.', 1), '%d%b%Y')::DATE
-       as file_time_stamp,
-      strptime(split_part(filename, '_', 7), '%B%Y')::DATE as release 
-    FROM 
-    read_csv(
-             '", raw_dta_dir, "/*.csv',
-              types = { 
-                        'frn'        : 'VARCHAR(10)',
-                        'provider_id': 'TEXT',
-                        'brand_name' : 'TEXT',
-                        'location_id': 'TEXT', 
-                        'technology' : 'VARCHAR(2)', 
-                        'max_advertised_download_speed' : INTEGER,
-                        'max_advertised_upload_speed' : INTEGER,
-                        'low_latency' : 'BOOLEAN',
-                        'business_residential_code': 'VARCHAR(1)',
-                        'state_usps' : 'VARCHAR(2)',
-                        'block_geoid': 'VARCHAR(15)'  
-    },   
-              ignore_errors = true,         
-              delim=',', quote='\"',
-              new_line='\\n', skip=0, 
-              header=true, filename=true))
-    TO '", data_dir, "/nbm_raw' (FORMAT 'parquet', PARTITION_BY(release, state_usps, technology), OVERWRITE true);
-    "
-)
+    filing_subtype <- missing_releases$filing_subtype[r]
+    release_date <- missing_releases$release_date[r]
 
-cat(copy_stat)
+    print(paste0("Processing release ", release_date, " (", filing_subtype, ")"))
 
-DBI::dbExecute(con, copy_stat)
+    ## Download this release's zips
+    rel_source_dir <- file.path(source_dir, release_date)
+    dir.create(rel_source_dir, recursive = TRUE, showWarnings = FALSE)
 
-DBI::dbDisconnect(con)
+    dl_nbm_with_fallback(
+      path_to_dl = rel_source_dir,
+      release_date = filing_subtype,
+      data_type = "Fixed Broadband",
+      data_category = "Nationwide",
+      nbm_data = nbm_data)
+
+    # checking if we have all the files
+    nbm_data_files <- (nbm_data |>
+      dplyr::filter(release == .env$filing_subtype &
+                      data_type == "Fixed Broadband" &
+                      data_category == "Nationwide")
+    )$file_name
+
+    file_dl <- list.files(rel_source_dir, pattern = "\\.zip$")
+    file_names <- substring(file_dl, 1, nchar(file_dl) - 4)
+
+    missing_files <- setdiff(nbm_data_files, file_names)
+
+    if (length(missing_files) > 0) {
+      stop(paste0("We are missing some files for ", release_date, ":
+      ", paste(missing_files , collapse = "\n")))
+    }
+
+    ## Unzip this release
+    rel_raw_dir <- file.path(raw_dta_dir, release_date)
+    dir.create(rel_raw_dir, recursive = TRUE, showWarnings = FALSE)
+
+    system(sprintf("unzip -o '%s/*.zip' -d %s", rel_source_dir, rel_raw_dir))
+
+    system(sprintf("du -sh %s", rel_raw_dir))
+
+    ## Fix some files names (from "...December20ec..." to "...December20dec...")
+    csv_files <- list.files(rel_raw_dir, pattern = "\\.csv$", full.names = TRUE)
+
+    bad_file_names <- csv_files[grepl("December20ec_", basename(csv_files))]
+    for (file in bad_file_names) {
+      new_name <- gsub("December20ec_", "December20_", basename(file))
+      file.rename(file, file.path(dirname(file), new_name))
+      cat("Renamed:", basename(file), "->", new_name, "\n")
+    }
+    cat("Total files renamed:", length(bad_file_names), "\n")
+
+    # Find "June20..." files that contain the incorrect pattern
+    bad_file_names <- csv_files[grepl("June20un_", basename(csv_files))]
+    for (file in bad_file_names) {
+      new_name <- gsub("June20un_", "June20_", basename(file))
+      file.rename(file, file.path(dirname(file), new_name))
+      cat("Renamed:", basename(file), "->", new_name, "\n")
+    }
+    cat("Total files renamed:", length(bad_file_names), "\n")
+
+    # J23 / D22 -> June2023 / December2022
+    raw_csv <- list.files(rel_raw_dir, pattern = "\\.csv$", full.names = TRUE)
+    better_name <- vapply(raw_csv, better_fcc_name, FUN.VALUE = character(1))
+    rename_results <- file.rename(raw_csv, better_name)
+    cat("Total files renamed:", sum(rename_results), "\n")
+
+    ## Convert this release to parquet
+    # Written to a temporary directory first, then moved into nbm_raw, so the
+    # releases already in nbm_raw are never overwritten.
+    tmp_parquet_dir <- paste0(data_dir, "/nbm_raw_tmp")
+    unlink(tmp_parquet_dir, recursive = TRUE)
+
+    con <- DBI::dbConnect(duckdb::duckdb(), dbdir = paste0(duck_dir, "/nbm.duckdb"))
+
+    ## I went overkill with that one, it is probably not needed
+    DBI::dbExecute(con, "PRAGMA max_temp_directory_size='10GiB'")
+
+    copy_stat <- paste0("
+    COPY
+        (SELECT
+          frn,
+          provider_id,
+          brand_name,
+          location_id,
+          technology,
+          max_advertised_download_speed,
+          max_advertised_upload_speed,
+          low_latency,
+          business_residential_code,
+          state_usps,
+          block_geoid as geoid_bl,
+          substring(block_geoid, 1, 5) as geoid_co,
+          -- file name (not path): bdc_<st>_<tech>_fixed_broadband_<June2026>_<24nov2026>.csv
+          strptime(split_part(split_part(parse_filename(filename), '_', 7), '.', 1), '%d%b%Y')::DATE
+           as file_time_stamp,
+          strptime(split_part(parse_filename(filename), '_', 6), '%B%Y')::DATE as release
+        FROM
+        read_csv(
+                 '", rel_raw_dir, "/*.csv',
+                  types = {
+                            'frn'        : 'VARCHAR(10)',
+                            'provider_id': 'TEXT',
+                            'brand_name' : 'TEXT',
+                            'location_id': 'TEXT',
+                            'technology' : 'VARCHAR(2)',
+                            'max_advertised_download_speed' : INTEGER,
+                            'max_advertised_upload_speed' : INTEGER,
+                            'low_latency' : 'BOOLEAN',
+                            'business_residential_code': 'VARCHAR(1)',
+                            'state_usps' : 'VARCHAR(2)',
+                            'block_geoid': 'VARCHAR(15)'
+        },
+                  ignore_errors = true,
+                  delim=',', quote='\"',
+                  new_line='\\n', skip=0,
+                  header=true, filename=true))
+        TO '", tmp_parquet_dir, "' (FORMAT 'parquet', PARTITION_BY(release, state_usps, technology), OVERWRITE true);
+        "
+    )
+
+    cat(copy_stat)
+
+    DBI::dbExecute(con, copy_stat)
+
+    DBI::dbDisconnect(con)
+
+    # The release parsed from the file names must match the release we asked for
+    written <- list.files(tmp_parquet_dir)
+    expected <- paste0("release=", release_date)
+    if (!identical(written, expected)) {
+      stop(sprintf("Expected only %s in %s, got: %s",
+                   expected, tmp_parquet_dir, paste(written, collapse = ", ")))
+    }
+
+    file.rename(file.path(tmp_parquet_dir, expected), file.path(data_raw, expected))
+    unlink(tmp_parquet_dir, recursive = TRUE)
+
+    print(paste0("Added ", file.path(data_raw, expected)))
+  }
+}
+
 
 # system("aws s3 sync nbm_raw s3://cori.data.fcc/nbm_raw")
 

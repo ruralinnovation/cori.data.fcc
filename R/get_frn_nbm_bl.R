@@ -13,7 +13,7 @@
 #' Data Source: FCC Broadband Data Collection
 #'
 #' @param frn a string of 10 numbers matching FCC's FRN
-#' @param release a string with value "D23", "J24", "D24", "J25", "D25" (respectively targeting releases from December2023, June2024, December24, June2025)
+#' @param release a string with value "D23", "J24", "D24", "J25", "D25", "J26" (respectively targeting releases from December2023, June2024, December24, June2025)
 #'
 #' @return a data frame
 #'
@@ -25,7 +25,7 @@
 #'  skymesh <- get_frn_nbm_bl("0027136753")
 #'}
 
-get_frn_nbm_bl <- function(frn, release = c("latest", "D23", "J24", "D24", "J25", "D25")) {
+get_frn_nbm_bl <- function(frn, release = c("latest", "D23", "J24", "D24", "J25", "D25", "J26")) {
 
   release <- match.arg(release)
 
@@ -40,7 +40,7 @@ get_frn_nbm_bl <- function(frn, release = c("latest", "D23", "J24", "D24", "J25"
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
   DBI::dbExecute(con, sprintf("SET temp_directory ='%s';", tempdir()))
   DBI::dbExecute(con, "SET httpfs_client_implementation = 'curl';")
-  DBI::dbExecute(con, "SET httpfs_connection_caching = true;")
+  # DBI::dbExecute(con, "SET httpfs_connection_caching = true;")
 
   statement <- sprintf(
    paste0("select * 
