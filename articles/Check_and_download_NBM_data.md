@@ -17,14 +17,14 @@ release
 
     ##   filing_type_id filing_type    filing_subtype
     ## 1         100018    Biannual December 31, 2024
-    ## 2         100055    Biannual     June 30, 2025
-    ## 3         100058    Biannual December 31, 2025
-    ## 4         100015    Biannual     June 30, 2024
+    ## 2         100063    Biannual     June 30, 2026
+    ## 3         100055    Biannual     June 30, 2025
+    ## 4         100058    Biannual December 31, 2025
     ##                           process_uuid enable_bfm_link
     ## 1 057df9ac-5625-4e30-900f-3df00757d9fd            TRUE
-    ## 2 7b3bfe22-ec03-4686-ace4-60def8208111            TRUE
-    ## 3 16495d87-e2f6-49a8-96db-e50394a743e2            TRUE
-    ## 4 cc56c227-49dd-4b9a-ad74-8da5f3653787            TRUE
+    ## 2 8d1bf0b8-bad3-4e3f-8ffb-4862af8ee13d            TRUE
+    ## 3 5f12a9e9-aed5-4bd8-8b7c-4c8710cd8ba0            TRUE
+    ## 4 588d0ac0-8949-4202-b3c2-a2d494627c00            TRUE
     ##   enable_challenge_download
     ## 1                      TRUE
     ## 2                      TRUE

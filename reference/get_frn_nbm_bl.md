@@ -6,7 +6,7 @@ block (2020 vintage).
 ## Usage
 
 ``` r
-get_frn_nbm_bl(frn, release = c("latest", "D23", "J24", "D24", "J25", "D25"))
+get_frn_nbm_bl(frn, release = c("latest", "D23", "J24", "D24", "J25", "D25", "J26"))
 ```
 
 ## Arguments
@@ -17,8 +17,9 @@ get_frn_nbm_bl(frn, release = c("latest", "D23", "J24", "D24", "J25", "D25"))
 
 - release:
 
-  a string with value "D23", "J24", "D24", "J25", "D25" (respectively
-  targeting releases from December2023, June2024, December24, June2025)
+  a string with value "D23", "J24", "D24", "J25", "D25", "J26"
+  (respectively targeting releases from December2023, June2024,
+  December24, June2025)
 
 ## Value
 
