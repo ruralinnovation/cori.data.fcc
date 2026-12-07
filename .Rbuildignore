@@ -32,3 +32,4 @@
 ^index\.qmd$
 ^doc$
 ^DEVELOPMENT\.MD$
+^inst/ext_data$
